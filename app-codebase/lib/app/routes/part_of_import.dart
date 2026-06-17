@@ -1,0 +1,12 @@
+import 'package:cartoon_app/app/routes/route_name.dart';
+import 'package:cartoon_app/features/confirm_page/confirm_screen.dart';
+import 'package:cartoon_app/features/home/home_screen.dart';
+import 'package:cartoon_app/features/onboarding/page_one_screen.dart';
+import 'package:cartoon_app/features/onboarding/page_two_screen.dart';
+import 'package:cartoon_app/features/photo_procces/photo_proccesing_screen.dart';
+import 'package:cartoon_app/features/regenarate_result/regenarate_image_result.dart';
+import 'package:cartoon_app/features/resul_screen/photo_result_screen.dart';
+import 'package:cartoon_app/features/upload_photo/upload_photo_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+part 'route_config.dart';
