@@ -1,0 +1,96 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:6.0-jammy
+    container_name: toon-mongodb
+    restart: ${DOCKER_RESTART_POLICY:-unless-stopped}
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-admin_secure_password_here}
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - toon-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ai:
+    build:
+      context: ./ai
+      dockerfile: Dockerfile
+    container_name: toon-ai-service
+    restart: ${DOCKER_RESTART_POLICY:-unless-stopped}
+    environment:
+      - HF_HOME=/app/cache/huggingface
+      - PORT=8000
+    volumes:
+      - hf_cache:/app/cache/huggingface
+    networks:
+      - toon-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      - mongodb
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: toon-backend
+    restart: ${DOCKER_RESTART_POLICY:-unless-stopped}
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://${MONGO_INITDB_ROOT_USERNAME:-admin}:${MONGO_INITDB_ROOT_PASSWORD:-admin_secure_password_here}@mongodb:27017/cartoon-avatar?authSource=admin
+      - REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN}
+      - AI_FACE_SEGMENT_URL=http://ai:8000
+      - BASE_URL=${BASE_URL:-http://localhost:8029}
+    volumes:
+      - uploads_data:/usr/src/app/uploads
+    networks:
+      - toon-network
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      ai:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  nginx:
+    image: nginx:alpine
+    container_name: toon-nginx-proxy
+    restart: ${DOCKER_RESTART_POLICY:-unless-stopped}
+    ports:
+      - "8029:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - uploads_data:/usr/share/nginx/html/uploads:ro
+    networks:
+      - toon-network
+    depends_on:
+      backend:
+        condition: service_healthy
+
+networks:
+  toon-network:
+    name: toon-network
+    driver: bridge
+
+volumes:
+  mongodb_data:
+    name: toon_mongodb_data
+  hf_cache:
+    name: toon_hf_cache
+  uploads_data:
+    name: toon_uploads_data

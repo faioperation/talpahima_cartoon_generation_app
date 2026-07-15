@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  mongodb:
+    ports:
+      - "27017:27017"
+
+  ai:
+    volumes:
+      - ./ai/main.py:/app/main.py
+    ports:
+      - "8000:8000"
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  backend:
+    environment:
+      - NODE_ENV=development
+    volumes:
+      - ./backend/server.js:/usr/src/app/server.js
+      - ./backend/config:/usr/src/app/config
+      - ./backend/controllers:/usr/src/app/controllers
+      - ./backend/middleware:/usr/src/app/middleware
+      - ./backend/models:/usr/src/app/models
+      - ./backend/routes:/usr/src/app/routes
+      - ./backend/utils:/usr/src/app/utils
+    ports:
+      - "3000:3000"
+    command: npm run dev
